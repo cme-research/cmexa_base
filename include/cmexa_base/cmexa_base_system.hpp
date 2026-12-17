@@ -1,4 +1,5 @@
 // Copyright 2021 ros2_control Development Team
+// SPDX-License-Identifier: Apache-2.0
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -12,8 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef CMEXA_BASE__SYSTEM_HPP_
-#define CMEXA_BASE__SYSTEM_HPP_
+#ifndef CMEXA_BASE__CMEXA_BASE_SYSTEM_HPP_
+#define CMEXA_BASE__CMEXA_BASE_SYSTEM_HPP_
 
 #include <memory>
 #include <mutex>
@@ -95,7 +96,8 @@ private:
 
   // send commands to the hardware
   rclcpp::Publisher<cmeresearch_msgs::msg::TinkerStepperCommand>::SharedPtr command_front_left_pub_;
-  rclcpp::Publisher<cmeresearch_msgs::msg::TinkerStepperCommand>::SharedPtr command_front_right_pub_;
+  rclcpp::Publisher<cmeresearch_msgs::msg::TinkerStepperCommand>::SharedPtr
+    command_front_right_pub_;
   rclcpp::Publisher<cmeresearch_msgs::msg::TinkerStepperCommand>::SharedPtr command_rear_left_pub_;
   rclcpp::Publisher<cmeresearch_msgs::msg::TinkerStepperCommand>::SharedPtr command_rear_right_pub_;
 
@@ -104,29 +106,32 @@ private:
   cmeresearch_msgs::msg::TinkerStepperCommand cmd_message_front_right_;
   cmeresearch_msgs::msg::TinkerStepperCommand cmd_message_rear_right_;
 
-  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr feedback_front_left_sub_;
-  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr feedback_front_right_sub_;
-  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr feedback_rear_left_sub_;
-  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr feedback_rear_right_sub_;
+  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr
+    feedback_front_left_sub_;
+  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr
+    feedback_front_right_sub_;
+  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr
+    feedback_rear_left_sub_;
+  rclcpp::Subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>::SharedPtr
+    feedback_rear_right_sub_;
 
   std::mutex feedback_mutex_;
-  double front_left_feedback_velocity_steps_s_{0.0};
-  double front_right_feedback_velocity_steps_s_{0.0};
-  double rear_left_feedback_velocity_steps_s_{0.0};
-  double rear_right_feedback_velocity_steps_s_{0.0};
+  double front_left_feedback_velocity_rad_s_{0.0};
+  double front_right_feedback_velocity_rad_s_{0.0};
+  double rear_left_feedback_velocity_rad_s_{0.0};
+  double rear_right_feedback_velocity_rad_s_{0.0};
 
   WheelEndpoints front_left_wheel_;
   WheelEndpoints front_right_wheel_;
   WheelEndpoints rear_left_wheel_;
   WheelEndpoints rear_right_wheel_;
 
-  void feedbackFrontLeftCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg);
-  void feedbackFrontRightCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg);
-  void feedbackRearLeftCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg);
-  void feedbackRearRightCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg);
-
+  void feedbackFrontLeftCallback(cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg);
+  void feedbackFrontRightCallback(cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg);
+  void feedbackRearLeftCallback(cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg);
+  void feedbackRearRightCallback(cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg);
 };
 
 }  // namespace cmexa_base
 
-#endif // CMEXA_BASE__SYSTEM_HPP_
+#endif  // CMEXA_BASE__CMEXA_BASE_SYSTEM_HPP_
