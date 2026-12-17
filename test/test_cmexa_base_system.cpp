@@ -3,7 +3,7 @@
 
 // Loads the real cmexa_base plugin through ros2_control's ResourceManager and
 // checks the conversion between joint interfaces and the stepper driver topics:
-//   read():  TinkerStepperFeedback (signed microsteps/s) -> joint velocity/position
+//   read():  TinkerStepperFeedback.wheel_velocity (signed wheel rad/s) -> joint velocity/position
 //   write(): joint velocity commands (wheel rad/s)      -> TinkerStepperCommand
 
 #include <gtest/gtest.h>
@@ -31,11 +31,8 @@ namespace
 
 const std::vector<std::string> kWheels = {"front_left", "front_right", "rear_left", "rear_right"};
 
-constexpr double kSteps = 200.0;
-constexpr double kMicro = 8.0;
-constexpr double kGear = 2.0;
-// One wheel revolution per second == 200 * 8 * 2 microsteps/s on the motor.
-constexpr double kMicrostepsPerWheelRev = kSteps * kMicro * kGear;
+// One wheel revolution per second in rad/s.
+constexpr double kWheelRev = 2.0 * M_PI;
 
 std::string make_urdf(const std::map<std::string, std::string> & hw_params)
 {
@@ -140,23 +137,24 @@ protected:
     return loaned.get_optional<double>().value();
   }
 
-  /// Publish feedback (microsteps/s) on every wheel until read() reflects it.
-  void feed(const std::map<std::string, double> & steps_s)
+  /// Publish feedback (wheel rad/s) on every wheel until read() reflects it.
+  void feed(const std::map<std::string, double> & rad_s)
   {
     const auto period = rclcpp::Duration(100ms);
     ASSERT_TRUE(
       spin_until(
         [&]() {
-          for (const auto & [w, v] : steps_s) {
+          for (const auto & [w, v] : rad_s) {
             TinkerStepperFeedback msg;
-            msg.current_velocity = static_cast<float>(v);
+            msg.wheel_velocity = static_cast<float>(v);
+            // Microsteps/s are diagnostics only; read() must ignore them.
+            msg.current_velocity = 12345.0F;
             feedback_pubs_[w]->publish(msg);
           }
           executor_->spin_some(10ms);
           rm_->read(node_->now(), period);
-          for (const auto & [w, v] : steps_s) {
-            const double want = v * 2.0 * M_PI / kMicrostepsPerWheelRev;
-            if (std::abs(state(w, "velocity") - want) > 1e-6) {
+          for (const auto & [w, v] : rad_s) {
+            if (std::abs(state(w, "velocity") - static_cast<float>(v)) > 1e-9) {
               return false;
             }
           }
@@ -207,11 +205,11 @@ TEST_F(CmexaBaseSystemTest, ExportsFourWheelInterfaces)
   }
 }
 
-TEST_F(CmexaBaseSystemTest, FeedbackIsScaledToWheelRadPerSecond)
+TEST_F(CmexaBaseSystemTest, FeedbackIsWheelRadPerSecond)
 {
   // One wheel revolution per second forward on every wheel.
-  feed({{"front_left", kMicrostepsPerWheelRev}, {"front_right", kMicrostepsPerWheelRev},
-    {"rear_left", kMicrostepsPerWheelRev}, {"rear_right", kMicrostepsPerWheelRev}});
+  feed({{"front_left", kWheelRev}, {"front_right", kWheelRev},
+      {"rear_left", kWheelRev}, {"rear_right", kWheelRev}});
   for (const auto & w : kWheels) {
     EXPECT_NEAR(state(w, "velocity"), 2.0 * M_PI, 1e-6) << w;
   }
@@ -220,8 +218,8 @@ TEST_F(CmexaBaseSystemTest, FeedbackIsScaledToWheelRadPerSecond)
 TEST_F(CmexaBaseSystemTest, NegativeFeedbackGivesNegativeWheelVelocity)
 {
   // Regression guard for the odometry bug: reversing wheels must not read as forward.
-  feed({{"front_left", -kMicrostepsPerWheelRev / 2}, {"front_right", kMicrostepsPerWheelRev / 2},
-    {"rear_left", kMicrostepsPerWheelRev / 2}, {"rear_right", -kMicrostepsPerWheelRev / 2}});
+  feed({{"front_left", -kWheelRev / 2}, {"front_right", kWheelRev / 2},
+      {"rear_left", kWheelRev / 2}, {"rear_right", -kWheelRev / 2}});
   EXPECT_NEAR(state("front_left", "velocity"), -M_PI, 1e-6);
   EXPECT_NEAR(state("front_right", "velocity"), M_PI, 1e-6);
   EXPECT_NEAR(state("rear_left", "velocity"), M_PI, 1e-6);
@@ -230,8 +228,8 @@ TEST_F(CmexaBaseSystemTest, NegativeFeedbackGivesNegativeWheelVelocity)
 
 TEST_F(CmexaBaseSystemTest, PositionIntegratesVelocity)
 {
-  feed({{"front_left", -kMicrostepsPerWheelRev}, {"front_right", 0.0},
-    {"rear_left", 0.0}, {"rear_right", 0.0}});
+  feed({{"front_left", -kWheelRev}, {"front_right", 0.0},
+      {"rear_left", 0.0}, {"rear_right", 0.0}});
   const double before = state("front_left", "position");
   for (int i = 0; i < 10; ++i) {
     rm_->read(node_->now(), rclcpp::Duration(100ms));

@@ -1,4 +1,5 @@
 // Copyright 2021 ros2_control Development Team
+// SPDX-License-Identifier: Apache-2.0
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -45,28 +46,32 @@ CmexaBaseBotSystemHardware::CmexaBaseBotSystemHardware()
 {
 }
 
-void CmexaBaseBotSystemHardware::feedbackFrontLeftCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg)
+void CmexaBaseBotSystemHardware::feedbackFrontLeftCallback(
+  cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg)
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  front_left_feedback_velocity_steps_s_ = msg->current_velocity;
+  front_left_feedback_velocity_rad_s_ = msg->wheel_velocity;
 }
 
-void CmexaBaseBotSystemHardware::feedbackFrontRightCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg)
+void CmexaBaseBotSystemHardware::feedbackFrontRightCallback(
+  cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg)
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  front_right_feedback_velocity_steps_s_ = msg->current_velocity;
+  front_right_feedback_velocity_rad_s_ = msg->wheel_velocity;
 }
 
-void CmexaBaseBotSystemHardware::feedbackRearLeftCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg)
+void CmexaBaseBotSystemHardware::feedbackRearLeftCallback(
+  cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg)
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  rear_left_feedback_velocity_steps_s_ = msg->current_velocity;
+  rear_left_feedback_velocity_rad_s_ = msg->wheel_velocity;
 }
 
-void CmexaBaseBotSystemHardware::feedbackRearRightCallback(const cmeresearch_msgs::msg::TinkerStepperFeedback::SharedPtr msg)
+void CmexaBaseBotSystemHardware::feedbackRearRightCallback(
+  cmeresearch_msgs::msg::TinkerStepperFeedback::ConstSharedPtr msg)
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  rear_right_feedback_velocity_steps_s_ = msg->current_velocity;
+  rear_right_feedback_velocity_rad_s_ = msg->wheel_velocity;
 }
 
 hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
@@ -79,13 +84,15 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
     return hardware_interface::CallbackReturn::ERROR;
   }
 
-  if (info_.hardware_parameters.find("example_param_hw_start_duration_sec") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("example_param_hw_stop_duration_sec") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("gear_ratio") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("wheel_radius") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("wheel_separation_x") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("wheel_separation_y") == info_.hardware_parameters.end() ||
-      info_.hardware_parameters.find("steps_per_revolution") == info_.hardware_parameters.end())
+  if (info_.hardware_parameters.find("example_param_hw_start_duration_sec") ==
+    info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("example_param_hw_stop_duration_sec") ==
+    info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("gear_ratio") == info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("wheel_radius") == info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("wheel_separation_x") == info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("wheel_separation_y") == info_.hardware_parameters.end() ||
+    info_.hardware_parameters.find("steps_per_revolution") == info_.hardware_parameters.end())
   {
     RCLCPP_FATAL(get_logger(), "Missing hardware parameter(s)!");
     return hardware_interface::CallbackReturn::ERROR;
@@ -102,7 +109,8 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
   wheel_radius_ = hardware_interface::stod(info_.hardware_parameters["wheel_radius"]);
   wheel_separation_x_ = hardware_interface::stod(info_.hardware_parameters["wheel_separation_x"]);
   wheel_separation_y_ = hardware_interface::stod(info_.hardware_parameters["wheel_separation_y"]);
-  steps_per_revolution_ = hardware_interface::stod(info_.hardware_parameters["steps_per_revolution"]);
+  steps_per_revolution_ =
+    hardware_interface::stod(info_.hardware_parameters["steps_per_revolution"]);
   // Bricklet microstep mode (1, 2, 4, 8, 16, 32, 64, 128 or 256). Falls back to 8
   // when the URDF predates the parameter — matches the SILENT_STEPPER_V2_STEP_RESOLUTION_8
   // hardcoded in cmeresearch_stepper_driver.
@@ -182,19 +190,16 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
   rear_right_wheel_.frame_id =
     get_hardware_param_or_default(info_, "rear_right_frame_id", rear_right_wheel_.joint_name);
 
-  for (const hardware_interface::ComponentInfo & joint : info_.joints)
-  {
+  for (const hardware_interface::ComponentInfo & joint : info_.joints) {
     // DiffBotSystem has exactly two states and one command interface on each joint
-    if (joint.command_interfaces.size() != 1)
-    {
+    if (joint.command_interfaces.size() != 1) {
       RCLCPP_FATAL(
         get_logger(), "Joint '%s' has %zu command interfaces found. 1 expected.",
         joint.name.c_str(), joint.command_interfaces.size());
       return hardware_interface::CallbackReturn::ERROR;
     }
 
-    if (joint.command_interfaces[0].name != hardware_interface::HW_IF_VELOCITY)
-    {
+    if (joint.command_interfaces[0].name != hardware_interface::HW_IF_VELOCITY) {
       RCLCPP_FATAL(
         get_logger(), "Joint '%s' have %s command interfaces found. '%s' expected.",
         joint.name.c_str(), joint.command_interfaces[0].name.c_str(),
@@ -202,16 +207,14 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
       return hardware_interface::CallbackReturn::ERROR;
     }
 
-    if (joint.state_interfaces.size() != 2)
-    {
+    if (joint.state_interfaces.size() != 2) {
       RCLCPP_FATAL(
         get_logger(), "Joint '%s' has %zu state interface. 2 expected.", joint.name.c_str(),
         joint.state_interfaces.size());
       return hardware_interface::CallbackReturn::ERROR;
     }
 
-    if (joint.state_interfaces[0].name != hardware_interface::HW_IF_POSITION)
-    {
+    if (joint.state_interfaces[0].name != hardware_interface::HW_IF_POSITION) {
       RCLCPP_FATAL(
         get_logger(), "Joint '%s' have '%s' as first state interface. '%s' expected.",
         joint.name.c_str(), joint.state_interfaces[0].name.c_str(),
@@ -219,8 +222,7 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
       return hardware_interface::CallbackReturn::ERROR;
     }
 
-    if (joint.state_interfaces[1].name != hardware_interface::HW_IF_VELOCITY)
-    {
+    if (joint.state_interfaces[1].name != hardware_interface::HW_IF_VELOCITY) {
       RCLCPP_FATAL(
         get_logger(), "Joint '%s' have '%s' as second state interface. '%s' expected.",
         joint.name.c_str(), joint.state_interfaces[1].name.c_str(),
@@ -238,9 +240,9 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
     };
 
   if (!has_velocity_and_position(front_left_wheel_.joint_name) ||
-      !has_velocity_and_position(front_right_wheel_.joint_name) ||
-      !has_velocity_and_position(rear_left_wheel_.joint_name) ||
-      !has_velocity_and_position(rear_right_wheel_.joint_name))
+    !has_velocity_and_position(front_right_wheel_.joint_name) ||
+    !has_velocity_and_position(rear_left_wheel_.joint_name) ||
+    !has_velocity_and_position(rear_right_wheel_.joint_name))
   {
     RCLCPP_FATAL(
       get_logger(),
@@ -264,8 +266,10 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_init(
   feedback_front_right_sub_ =
     node_->create_subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>(
     front_right_wheel_.feedback_topic, rclcpp::QoS(10),
-    std::bind(&CmexaBaseBotSystemHardware::feedbackFrontRightCallback, this, std::placeholders::_1));
-  feedback_rear_left_sub_ = node_->create_subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>(
+    std::bind(&CmexaBaseBotSystemHardware::feedbackFrontRightCallback, this,
+      std::placeholders::_1));
+  feedback_rear_left_sub_ =
+    node_->create_subscription<cmeresearch_msgs::msg::TinkerStepperFeedback>(
     rear_left_wheel_.feedback_topic, rclcpp::QoS(10),
     std::bind(&CmexaBaseBotSystemHardware::feedbackRearLeftCallback, this, std::placeholders::_1));
   feedback_rear_right_sub_ =
@@ -282,20 +286,17 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_configure(
   // BEGIN: This part here is for exemplary purposes - Please do not copy to your production code
   RCLCPP_INFO(get_logger(), "Configuring ...please wait...");
 
-  for (int i = 0; i < hw_start_sec_; i++)
-  {
+  for (int i = 0; i < hw_start_sec_; i++) {
     rclcpp::sleep_for(std::chrono::seconds(1));
     RCLCPP_INFO(get_logger(), "%.1f seconds left...", hw_start_sec_ - i);
   }
   // END: This part here is for exemplary purposes - Please do not copy to your production code
 
   // reset values always when configuring hardware
-  for (const auto & [name, descr] : joint_state_interfaces_)
-  {
+  for (const auto & [name, descr] : joint_state_interfaces_) {
     set_state(name, 0.0);
   }
-  for (const auto & [name, descr] : joint_command_interfaces_)
-  {
+  for (const auto & [name, descr] : joint_command_interfaces_) {
     set_command(name, 0.0);
   }
   RCLCPP_INFO(get_logger(), "Successfully configured!");
@@ -309,16 +310,14 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_activate(
   // BEGIN: This part here is for exemplary purposes - Please do not copy to your production code
   RCLCPP_INFO(get_logger(), "Activating ...please wait...");
 
-  for (auto i = 0; i < hw_start_sec_; i++)
-  {
+  for (auto i = 0; i < hw_start_sec_; i++) {
     rclcpp::sleep_for(std::chrono::seconds(1));
     RCLCPP_INFO(get_logger(), "%.1f seconds left...", hw_start_sec_ - i);
   }
   // END: This part here is for exemplary purposes - Please do not copy to your production code
 
   // command and state should be equal when starting
-  for (const auto & [name, descr] : joint_command_interfaces_)
-  {
+  for (const auto & [name, descr] : joint_command_interfaces_) {
     set_command(name, get_state(name));
   }
 
@@ -333,8 +332,7 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_deactivate(
   // BEGIN: This part here is for exemplary purposes - Please do not copy to your production code
   RCLCPP_INFO(get_logger(), "Deactivating ...please wait...");
 
-  for (auto i = 0; i < hw_stop_sec_; i++)
-  {
+  for (auto i = 0; i < hw_stop_sec_; i++) {
     rclcpp::sleep_for(std::chrono::seconds(1));
     RCLCPP_INFO(get_logger(), "%.1f seconds left...", hw_stop_sec_ - i);
   }
@@ -348,27 +346,19 @@ hardware_interface::CallbackReturn CmexaBaseBotSystemHardware::on_deactivate(
 hardware_interface::return_type CmexaBaseBotSystemHardware::read(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & period)
 {
-  // TinkerStepperFeedback.current_velocity is microsteps/s on the motor shaft.
-  // wheel_rad/s = microsteps/s × 2π / (steps_per_rev × step_resolution × gear_ratio)
-  const double rad_per_microstep =
-    (2.0 * M_PI) / (steps_per_revolution_ * step_resolution_ * gear_ratio_);
-
-  double fl_steps = 0.0;
-  double fr_steps = 0.0;
-  double rl_steps = 0.0;
-  double rr_steps = 0.0;
+  // TinkerStepperFeedback.wheel_velocity is the wheel angular velocity in rad/s,
+  // already in the command direction (the driver undoes mirror_direction).
+  double fl_vel = 0.0;
+  double fr_vel = 0.0;
+  double rl_vel = 0.0;
+  double rr_vel = 0.0;
   {
     std::lock_guard<std::mutex> lock(feedback_mutex_);
-    fl_steps = front_left_feedback_velocity_steps_s_;
-    fr_steps = front_right_feedback_velocity_steps_s_;
-    rl_steps = rear_left_feedback_velocity_steps_s_;
-    rr_steps = rear_right_feedback_velocity_steps_s_;
+    fl_vel = front_left_feedback_velocity_rad_s_;
+    fr_vel = front_right_feedback_velocity_rad_s_;
+    rl_vel = rear_left_feedback_velocity_rad_s_;
+    rr_vel = rear_right_feedback_velocity_rad_s_;
   }
-
-  double fl_vel = fl_steps * rad_per_microstep;
-  double fr_vel = fr_steps * rad_per_microstep;
-  double rl_vel = rl_steps * rad_per_microstep;
-  double rr_vel = rr_steps * rad_per_microstep;
 
   // Update hardware interface states
   set_state(front_left_wheel_.joint_name + "/velocity", fl_vel);
@@ -409,12 +399,10 @@ hardware_interface::return_type CmexaBaseBotSystemHardware::write(
   double rl = get_command(rear_left_wheel_.joint_name + "/velocity");
   double rr = get_command(rear_right_wheel_.joint_name + "/velocity");
 
-  if (max_wheel_velocity_rad_s_ > 0.0)
-  {
+  if (max_wheel_velocity_rad_s_ > 0.0) {
     const double max_mag = std::max(
       {std::abs(fl), std::abs(fr), std::abs(rl), std::abs(rr)});
-    if (max_mag > max_wheel_velocity_rad_s_)
-    {
+    if (max_mag > max_wheel_velocity_rad_s_) {
       const double scale = max_wheel_velocity_rad_s_ / max_mag;
       fl *= scale;
       fr *= scale;
