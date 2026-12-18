@@ -5,6 +5,9 @@
   <version>0.1.0</version>
   <description>Hardware interface controller for cmexa base. Basically sending controller commands to stepper topics.</description>
   <maintainer email="info@cme-robotics.com">Christian Ehrmann</maintainer>
+  <license>GPL-3.0-only</license>
+  <!-- include/cmexa_base/cmexa_base_system.hpp and src/cmexa_base_system.cpp
+       derive from ros2_control_demos and keep their Apache-2.0 header. -->
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
